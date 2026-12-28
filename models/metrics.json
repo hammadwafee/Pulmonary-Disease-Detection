@@ -1,0 +1,17 @@
+{
+  "model_architecture": "MobileNetV2 (Depthwise Separable CNN)",
+  "classes": [
+    "COVID19",
+    "Normal",
+    "Other_Pulmonary",
+    "Pneumonia"
+  ],
+  "accuracy": 88.0,
+  "precision": 88.32,
+  "recall": 88.0,
+  "f1_score": 88.03,
+  "model_size_mb": 8.74,
+  "total_parameters": 2228996,
+  "avg_inference_ms": 1.93,
+  "training_time_sec": 46.5
+}

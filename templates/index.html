@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulmonary Disease Detection — Lightweight CNN</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --green: #22c55e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .title h1 { font-size: 22px; font-weight: 700; }
+    .title p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .badge { background: rgba(59,130,246,0.15); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+    .metrics-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .metric-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .metric-box .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+    .metric-box .val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #e2e8f0; }
+
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 22px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    button, .file-label {
+      cursor: pointer; border: none; border-radius: 8px; padding: 11px 18px;
+      font-size: 14px; font-weight: 600; transition: 0.15s; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #273549; }
+    .btn-outline { background: transparent; color: #cbd5e1; border: 1px solid var(--border); padding: 7px 12px; font-size: 12px; }
+    .btn-outline:hover { border-color: var(--blue); color: #fff; }
+    input[type="file"] { display: none; }
+
+    .status-msg { margin-top: 12px; font-size: 13px; color: #93c5fd; display: none; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .sum-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .sum-card.red { border-left: 4px solid var(--red); }
+    .sum-card.green { border-left: 4px solid var(--green); }
+    .sum-card.blue { border-left: 4px solid var(--blue); }
+    .sum-card.amber { border-left: 4px solid var(--amber); }
+    .sum-card .s-label { font-size: 12px; color: var(--muted); }
+    .sum-card .s-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+    .sum-card .s-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .breakdown { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .chip { background: var(--card-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+    .chip strong { color: #fff; }
+
+    .table-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; font-size: 13px; border-radius: 8px; }
+    .tab-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .search-input { background: var(--card-2); color: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; width: 230px; }
+
+    .table-wrap { overflow-x: auto; max-height: 540px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { position: sticky; top: 0; background: #1e293b; text-align: left; padding: 12px 14px; color: #cbd5e1; font-weight: 600; border-bottom: 1px solid var(--border); }
+    tbody td { padding: 10px 14px; border-bottom: 1px solid #1e293b; vertical-align: middle; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+    .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: #000; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; }
+    .pill-diseased { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .pill-normal { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+
+    .hidden { display: none !important; }
+
+    /* Modal */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; max-width: 760px; width: 100%; padding: 22px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .img-box { background: #000; border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .img-box img { width: 100%; max-height: 280px; object-fit: contain; border-radius: 6px; }
+    .img-box p { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .prob-list { margin-top: 16px; display: grid; gap: 8px; }
+    .prob-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .prob-name { width: 140px; color: #cbd5e1; }
+    .prob-track { flex: 1; height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+    .prob-fill { height: 100%; background: var(--blue); }
+    .prob-pct { width: 55px; text-align: right; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title">
+      <h1>Automated Pulmonary Disease Detection (Chest X-Ray)</h1>
+      <p>Batch Screening System • Lightweight Depthwise Separable CNN (MobileNetV2) + Grad-CAM</p>
+    </div>
+    <div class="btn-group">
+      <span class="badge">{{ metrics.get('model_architecture', 'MobileNetV2') }}</span>
+      <button class="btn-secondary" onclick="openCMModal()">View Confusion Matrix</button>
+    </div>
+  </header>
+
+  {% if metrics %}
+  <div class="metrics-bar">
+    <div class="metric-box"><div class="label">Validation Accuracy</div><div class="val">{{ metrics.accuracy }}%</div></div>
+    <div class="metric-box"><div class="label">Precision</div><div class="val">{{ metrics.precision }}%</div></div>
+    <div class="metric-box"><div class="label">Recall</div><div class="val">{{ metrics.recall }}%</div></div>
+    <div class="metric-box"><div class="label">F1-Score</div><div class="val">{{ metrics.f1_score }}%</div></div>
+    <div class="metric-box"><div class="label">Model Size</div><div class="val">{{ metrics.model_size_mb }} MB</div></div>
+    <div class="metric-box"><div class="label">Inference Speed</div><div class="val">{{ metrics.avg_inference_ms }} ms</div></div>
+  </div>
+  {% endif %}
+
+  <div class="panel">
+    <div class="controls">
+      <div class="btn-group">
+        <button class="btn-primary" onclick="scanTest100()">Scan 100 Test X-Rays (One-Click Demo)</button>
+        <label class="file-label btn-secondary" for="fileInput">Upload Custom X-Rays (1 to 100+)</label>
+        <input type="file" id="fileInput" multiple accept=".png,.jpg,.jpeg" onchange="scanUploadedFiles(this.files)" />
+      </div>
+      <button class="btn-secondary hidden" id="exportBtn" onclick="exportCSV()">Download CSV Report</button>
+    </div>
+    <div class="status-msg" id="statusMsg">Scanning X-ray images...</div>
+  </div>
+
+  <div id="resultsSection" class="hidden">
+    <div class="summary-grid">
+      <div class="sum-card blue">
+        <div class="s-label">Total X-Rays Scanned</div>
+        <div class="s-val" id="sumTotal">0</div>
+        <div class="s-sub" id="sumTime">0.0s total</div>
+      </div>
+      <div class="sum-card red">
+        <div class="s-label">Pulmonary Disease Detected</div>
+        <div class="s-val" id="sumDiseased" style="color:#f87171">0</div>
+        <div class="s-sub" id="sumDiseasedPct">0% of patients</div>
+      </div>
+      <div class="sum-card green">
+        <div class="s-label">Normal / Healthy Lungs</div>
+        <div class="s-val" id="sumNormal" style="color:#4ade80">0</div>
+        <div class="s-sub" id="sumNormalPct">0% of patients</div>
+      </div>
+      <div class="sum-card amber">
+        <div class="s-label">Avg Screening Speed</div>
+        <div class="s-val" id="sumSpeed">0 ms</div>
+        <div class="s-sub">per chest X-ray image</div>
+      </div>
+    </div>
+
+    <div class="breakdown" id="classBreakdown"></div>
+
+    <div class="panel">
+      <div class="table-toolbar">
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-all" onclick="setFilter('all')">All Scanned</button>
+          <button class="tab-btn" id="tab-diseased" onclick="setFilter('diseased')">Pulmonary Disease Only</button>
+          <button class="tab-btn" id="tab-normal" onclick="setFilter('normal')">Normal Only</button>
+        </div>
+        <input class="search-input" type="text" id="searchBox" placeholder="Search patient or disease..." oninput="renderTable()" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>X-Ray</th>
+              <th>Patient / File</th>
+              <th>Screening Result</th>
+              <th>Detected Condition</th>
+              <th>Confidence</th>
+              <th>Explainability</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Grad-CAM Modal -->
+<div class="modal-bg hidden" id="gradcamModal" onclick="if(event.target===this) closeModal('gradcamModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="gcTitle">Grad-CAM Explanation</h3>
+      <button class="btn-outline" onclick="closeModal('gradcamModal')">Close</button>
+    </div>
+    <div class="modal-grid">
+      <div class="img-box">
+        <img id="gcOrig" src="" alt="Original X-Ray" />
+        <p>Original Chest X-Ray</p>
+      </div>
+      <div class="img-box">
+        <img id="gcHeatmap" src="" alt="Grad-CAM Heatmap" />
+        <p>Grad-CAM Focus Region (Red = High Activation)</p>
+      </div>
+    </div>
+    <div class="prob-list" id="gcProbs"></div>
+  </div>
+</div>
+
+<!-- Confusion Matrix Modal -->
+<div class="modal-bg hidden" id="cmModal" onclick="if(event.target===this) closeModal('cmModal')">
+  <div class="modal" style="max-width:600px; text-align:center;">
+    <div class="modal-head">
+      <h3>Validation Confusion Matrix</h3>
+      <button class="btn-outline" onclick="closeModal('cmModal')">Close</button>
+    </div>
+    <img src="/static/confusion_matrix.png" alt="Confusion Matrix" style="width:100%; border-radius:8px; background:#fff;" />
+  </div>
+</div>
+
+<script>
+  let allResults = [];
+  let currentFilter = 'all';
+
+  function showStatus(msg) {
+    const el = document.getElementById('statusMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+  function hideStatus() {
+    document.getElementById('statusMsg').style.display = 'none';
+  }
+
+  async function scanTest100() {
+    showStatus('Scanning 100 chest X-ray images from dataset/test_100/...');
+    try {
+      const res = await fetch('/api/scan-test-100', { method: 'POST' });
+      const data = await res.json();
+      if (data.error) { alert(data.error); hideStatus(); return; }
+      displayResults(data);
+    } catch (e) {
+      alert('Scan failed: ' + e.message);
+    } finally {
+      hideStatus();
+    }
+  }
+
+  async function scanUploadedFiles(files) {
+    if (!files || files.length === 0) return;
+    showStatus(`Uploading and scanning ${files.length} X-ray image(s)...`);
+    const formData = new FormData();
+    for (const f of files) formData.append('files', f);
+
+    try {
+      const res = await fetch('/api/scan-upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.error) { alert(data.error); hideStatus(); return; }
+      displayResults(data);
+    } catch (e) {
+      alert('Upload scan failed: ' + e.message);
+    } finally {
+      hideStatus();
+      document.getElementById('fileInput').value = '';
+    }
+  }
+
+  function displayResults(data) {
+    allResults = data.results;
+    const s = data.summary;
+
+    document.getElementById('sumTotal').textContent = s.total;
+    document.getElementById('sumTime').textContent = `${s.total_time_sec}s total batch time`;
+    document.getElementById('sumDiseased').textContent = s.diseased;
+    document.getElementById('sumDiseasedPct').textContent = `${((s.diseased / s.total) * 100).toFixed(1)}% detected positive`;
+    document.getElementById('sumNormal').textContent = s.normal;
+    document.getElementById('sumNormalPct').textContent = `${((s.normal / s.total) * 100).toFixed(1)}% healthy`;
+    document.getElementById('sumSpeed').textContent = `${s.avg_ms_per_image} ms`;
+
+    const breakdown = document.getElementById('classBreakdown');
+    breakdown.innerHTML = Object.entries(s.class_counts)
+      .map(([cls, cnt]) => `<div class="chip">${cls}: <strong>${cnt}</strong></div>`)
+      .join('');
+
+    document.getElementById('tab-all').textContent = `All (${s.total})`;
+    document.getElementById('tab-diseased').textContent = `Pulmonary Disease Only (${s.diseased})`;
+    document.getElementById('tab-normal').textContent = `Normal Only (${s.normal})`;
+
+    document.getElementById('resultsSection').classList.remove('hidden');
+    document.getElementById('exportBtn').classList.remove('hidden');
+    setFilter('all');
+  }
+
+  function setFilter(mode) {
+    currentFilter = mode;
+    ['all', 'diseased', 'normal'].forEach(t => {
+      document.getElementById(`tab-${t}`).classList.toggle('active', t === mode);
+    });
+    renderTable();
+  }
+
+  function renderTable() {
+    const q = document.getElementById('searchBox').value.toLowerCase().trim();
+    const filtered = allResults.filter(r => {
+      if (currentFilter === 'diseased' && !r.is_diseased) return false;
+      if (currentFilter === 'normal' && r.is_diseased) return false;
+      if (q && !r.filename.toLowerCase().includes(q) && !r.predicted_class.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = filtered.map((r, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><img class="thumb" src="/image/${r.source}/${encodeURIComponent(r.filename)}" alt="xray" /></td>
+        <td><strong>${r.filename}</strong></td>
+        <td>
+          <span class="pill ${r.is_diseased ? 'pill-diseased' : 'pill-normal'}">
+            ${r.is_diseased ? 'DISEASE DETECTED' : 'NORMAL'}
+          </span>
+        </td>
+        <td>${r.predicted_class}</td>
+        <td><strong>${r.confidence}%</strong></td>
+        <td>
+          <button class="btn-outline" onclick="openGradCAM('${r.source}', '${r.filename}')">Grad-CAM</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function openGradCAM(source, filename) {
+    document.getElementById('gcTitle').textContent = `Grad-CAM Explanation — ${filename}`;
+    document.getElementById('gcOrig').src = `/image/${source}/${encodeURIComponent(filename)}`;
+    document.getElementById('gcHeatmap').src = '';
+    document.getElementById('gcProbs').innerHTML = '<p style="color:#94a3b8;font-size:13px;">Generating Grad-CAM heatmap...</p>';
+    document.getElementById('gradcamModal').classList.remove('hidden');
+
+    const res = await fetch('/api/gradcam', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source, filename })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+
+    document.getElementById('gcHeatmap').src = data.gradcam_image;
+    document.getElementById('gcProbs').innerHTML = Object.entries(data.probabilities)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cls, pct]) => `
+        <div class="prob-row">
+          <div class="prob-name">${cls}</div>
+          <div class="prob-track"><div class="prob-fill" style="width:${pct}%"></div></div>
+          <div class="prob-pct">${pct}%</div>
+        </div>
+      `).join('');
+  }
+
+  function openCMModal() {
+    document.getElementById('cmModal').classList.remove('hidden');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
+
+  function exportCSV() {
+    const header = ['Filename', 'Status', 'Predicted_Condition', 'Confidence_%'];
+    const rows = allResults.map(r => [
+      r.filename,
+      r.is_diseased ? 'Pulmonary Disease Detected' : 'Normal',
+      r.predicted_class,
+      r.confidence
+    ]);
+    const csv = [header, ...rows].map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pulmonary_screening_report.csv';
+    a.click();
+  }
+</script>
+</body>
+</html>
